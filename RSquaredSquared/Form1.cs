@@ -12,14 +12,18 @@ public partial class Form1 : Form
     private const double ZoomFactor = 1.12D;
     private const double MinZoom = 0.35D;
     private const double MaxZoom = 6D;
-    private const double MaxAngularVelocity = Math.PI * 2D;
     private const double SliceTolerance = 1E-9D;
+    private const double AutoRotationTargetBlend = 0.22D;
+    private const double AutoRotationAngleChangeSpeed = 0.55D;
+    private const double AutoRotationAxisDriftSpeed = 0.75D;
     private readonly Stopwatch _animationClock = Stopwatch.StartNew();
     private readonly double[] _angles = new double[6];
-    private readonly double[] _angularVelocities = new double[6];
-    private readonly Color[] _distanceGradient;
     private readonly ShapeDefinition[] _shapes;
     private readonly System.Windows.Forms.Timer _animationTimer;
+    private readonly Random _random = new();
+    private readonly double[] _autoRotationPhases = new double[6];
+    private readonly double[] _autoRotationBaseAngles = new double[6];
+    private readonly double[] _autoRotationTargetAngles = new double[6];
     private Matrix4D _orientation = Matrix4D.Identity;
     private Matrix4D _inverseOrientation = Matrix4D.Identity;
     private long _lastAnimationTick;
@@ -32,7 +36,6 @@ public partial class Form1 : Form
         InitializeComponent();
         _xyResolutionUpDown.Value = DefaultXyResolution;
         _wzResolutionUpDown.Value = DefaultWzResolution;
-        _distanceGradient = LoadDistanceGradient();
 
         _shapes = [.. ShapeCatalog.CreateDefaultShapes()];
         _animationTimer = new System.Windows.Forms.Timer { Interval = 16 };
@@ -81,6 +84,8 @@ public partial class Form1 : Form
         PanWPositive,
         ZoomIn,
         ZoomOut,
+        ResetOrientationFront,
+        ResetOrientationIsometric,
         ResetView,
     }
 
@@ -96,7 +101,6 @@ public partial class Form1 : Form
         _shapeLabel.Text = Strings.ShapeLabel;
         _autoRotateCheckBox.Text = Strings.AutoRotateLabel;
         _rotationStepLabel.Text = Strings.RotationStepLabel;
-        _rotationDeltaLabel.Text = Strings.AutoRotationDeltaLabel;
         _xyResolutionLabel.Text = Strings.XyResolutionLabel;
         _wzResolutionLabel.Text = Strings.WzResolutionLabel;
         _panXYGroupBox.Text = Strings.PanXYGroupTitle;
@@ -120,8 +124,6 @@ public partial class Form1 : Form
         _autoRotateCheckBox.AccessibleDescription = Strings.AutoRotateAccessibleDescription;
         _rotationStepUpDown.AccessibleName = Strings.RotationStepAccessibleName;
         _rotationStepUpDown.AccessibleDescription = Strings.RotationStepAccessibleDescription;
-        _rotationDeltaUpDown.AccessibleName = Strings.RotationDeltaAccessibleName;
-        _rotationDeltaUpDown.AccessibleDescription = Strings.RotationDeltaAccessibleDescription;
         _xyResolutionUpDown.AccessibleName = Strings.XyResolutionAccessibleName;
         _xyResolutionUpDown.AccessibleDescription = Strings.XyResolutionAccessibleDescription;
         _wzResolutionUpDown.AccessibleName = Strings.WzResolutionAccessibleName;
@@ -140,6 +142,8 @@ public partial class Form1 : Form
         ConfigureActionButton(_panWPositiveButton, Strings.PanWPositiveText, ViewerAction.PanWPositive);
         ConfigureActionButton(_zoomInButton, Strings.ZoomInText, ViewerAction.ZoomIn);
         ConfigureActionButton(_zoomOutButton, Strings.ZoomOutText, ViewerAction.ZoomOut);
+        ConfigureActionButton(_resetOrientationButton, Strings.ResetOrientationText, ViewerAction.ResetOrientationFront);
+        ConfigureActionButton(_isometricOrientationButton, Strings.IsometricOrientationText, ViewerAction.ResetOrientationIsometric);
         ConfigureActionButton(_resetButton, Strings.ResetViewText, ViewerAction.ResetView);
         ConfigureActionButton(_rotateXYNegativeButton, Strings.RotateNegativeText, ViewerAction.RotateXYNegative);
         ConfigureActionButton(_rotateXYPositiveButton, Strings.RotatePositiveText, ViewerAction.RotateXYPositive);
@@ -270,24 +274,7 @@ public partial class Form1 : Form
             return;
         }
 
-        bool updated = false;
-
-        for (int index = 0; index < _angularVelocities.Length; index++)
-        {
-            if (_angularVelocities[index] == 0D)
-            {
-                continue;
-            }
-
-            ApplyRotationDelta((RotationPlane)index, _angularVelocities[index] * elapsedSeconds);
-            updated = true;
-        }
-
-        if (!updated)
-        {
-            return;
-        }
-
+        UpdateAutoRotation(elapsedSeconds);
         UpdateStateLabel();
         _viewerCanvas.Invalidate();
     }
@@ -324,6 +311,8 @@ public partial class Form1 : Form
             (Keys.Oemplus, _) or (Keys.Add, _) => ViewerAction.ZoomIn,
             (Keys.OemMinus, _) or (Keys.Subtract, _) => ViewerAction.ZoomOut,
             (Keys.D0, _) or (Keys.NumPad0, _) => ViewerAction.ResetView,
+            (Keys.D1, _) or (Keys.NumPad1, _) => ViewerAction.ResetOrientationFront,
+            (Keys.D2, _) or (Keys.NumPad2, _) => ViewerAction.ResetOrientationIsometric,
             _ => null,
         };
 
@@ -361,6 +350,8 @@ public partial class Form1 : Form
             ViewerAction.PanWPositive => PanBy(0D, 0D, 0D, +1D),
             ViewerAction.ZoomIn => AdjustZoom(ZoomFactor),
             ViewerAction.ZoomOut => AdjustZoom(1D / ZoomFactor),
+            ViewerAction.ResetOrientationFront => ResetOrientation(OrientationPreset.Front),
+            ViewerAction.ResetOrientationIsometric => ResetOrientation(OrientationPreset.Isometric),
             ViewerAction.ResetView => ResetView(seedAutoRotation: _autoRotateCheckBox.Checked),
             _ => false,
         };
@@ -378,17 +369,36 @@ public partial class Form1 : Form
     private bool ApplyRotationInput(RotationPlane plane, int direction)
     {
         double delta = DegreesToRadians((double)_rotationStepUpDown.Value);
-        int planeIndex = (int)plane;
 
         if (_autoRotateCheckBox.Checked)
         {
-            double velocityDelta = DegreesToRadians((double)_rotationDeltaUpDown.Value);
-            _angularVelocities[planeIndex] = Math.Clamp(_angularVelocities[planeIndex] + (velocityDelta * direction), -MaxAngularVelocity, MaxAngularVelocity);
-            return true;
+            return false;
         }
 
         ApplyRotationDelta(plane, delta * direction);
         return true;
+    }
+
+    private void UpdateAutoRotation(double elapsedSeconds)
+    {
+        for (int index = 0; index < _autoRotationPhases.Length; index++)
+        {
+            _autoRotationPhases[index] += elapsedSeconds * (AutoRotationAxisDriftSpeed + (index * 0.07D));
+
+            if (_autoRotationPhases[index] >= 1D)
+            {
+                _autoRotationPhases[index] -= 1D;
+                _autoRotationBaseAngles[index] = _autoRotationTargetAngles[index];
+                _autoRotationTargetAngles[index] = (_random.NextDouble() - 0.5D) * (Math.PI * 2D * AutoRotationTargetBlend);
+            }
+
+            double smoothStep = SmoothStep(_autoRotationPhases[index]);
+            double angleDelta = (_autoRotationBaseAngles[index] + ((_autoRotationTargetAngles[index] - _autoRotationBaseAngles[index]) * smoothStep))
+                * AutoRotationAngleChangeSpeed
+                * elapsedSeconds;
+
+            ApplyRotationDelta((RotationPlane)index, angleDelta);
+        }
     }
 
     private void ApplyRotationDelta(RotationPlane plane, double angle)
@@ -421,7 +431,6 @@ public partial class Form1 : Form
     private bool ResetView(bool seedAutoRotation)
     {
         Array.Clear(_angles);
-        Array.Clear(_angularVelocities);
         _orientation = Matrix4D.Identity;
         _inverseOrientation = Matrix4D.Identity;
         _pan = Vector4D.Zero;
@@ -429,12 +438,47 @@ public partial class Form1 : Form
 
         if (seedAutoRotation)
         {
-            _angularVelocities[(int)RotationPlane.XW] = DegreesToRadians(12D);
-            _angularVelocities[(int)RotationPlane.YZ] = DegreesToRadians(-9D);
-            _angularVelocities[(int)RotationPlane.ZW] = DegreesToRadians(6D);
+            ResetAutoRotationState();
         }
 
         return true;
+    }
+
+    private bool ResetOrientation(OrientationPreset preset)
+    {
+        Array.Clear(_angles);
+        _orientation = Matrix4D.Identity;
+        _inverseOrientation = Matrix4D.Identity;
+
+        switch (preset)
+        {
+            case OrientationPreset.Front:
+                break;
+            case OrientationPreset.Isometric:
+                ApplyRotationDelta(RotationPlane.XY, DegreesToRadians(22D));
+                ApplyRotationDelta(RotationPlane.XZ, DegreesToRadians(18D));
+                ApplyRotationDelta(RotationPlane.XW, DegreesToRadians(-14D));
+                ApplyRotationDelta(RotationPlane.YZ, DegreesToRadians(26D));
+                ApplyRotationDelta(RotationPlane.YW, DegreesToRadians(17D));
+                ApplyRotationDelta(RotationPlane.ZW, DegreesToRadians(12D));
+                break;
+            default:
+                return false;
+        }
+
+        return true;
+    }
+
+    private void ResetAutoRotationState()
+    {
+        Array.Clear(_autoRotationPhases);
+        Array.Clear(_autoRotationBaseAngles);
+
+        for (int index = 0; index < _autoRotationTargetAngles.Length; index++)
+        {
+            _autoRotationTargetAngles[index] = (_random.NextDouble() - 0.5D) * (Math.PI / 3D);
+            _autoRotationPhases[index] = _random.NextDouble();
+        }
     }
 
     private void UpdateStateLabel()
@@ -446,7 +490,6 @@ public partial class Form1 : Form
             Strings.StatusSummaryFormat,
             shapeName,
             _rotationStepUpDown.Value,
-            _rotationDeltaUpDown.Value,
             CurrentXyResolution,
             CurrentWzResolution,
             autoState);
@@ -833,35 +876,140 @@ public partial class Form1 : Form
 
     private Color GetPixelColor(Vector4D samplePoint)
     {
-        double distance = Math.Sqrt(
-            (samplePoint.X * samplePoint.X) +
-            (samplePoint.Y * samplePoint.Y) +
-            (samplePoint.Z * samplePoint.Z) +
-            (samplePoint.W * samplePoint.W));
-        double ratio = Math.Clamp(distance / 2D, 0D, 1D);
-        int index = (int)Math.Round(ratio * (_distanceGradient.Length - 1));
-        return _distanceGradient[index];
+        double projectedDistance = Math.Sqrt((samplePoint.X * samplePoint.X) + (samplePoint.Y * samplePoint.Y));
+
+        if (projectedDistance <= 1E-9D)
+        {
+            return Color.White;
+        }
+
+        double angle = Math.Atan2(samplePoint.Y, samplePoint.X);
+        double lightness = GetProjectedLightness(projectedDistance);
+        double chroma = GetProjectedChroma(projectedDistance);
+        double hue = GetProjectedHueDegrees(angle);
+        return OklchToSrgb(lightness, chroma, hue);
     }
 
-    private static Color[] LoadDistanceGradient()
+    private static double GetProjectedLightness(double distance)
     {
-        string gradientPath = Path.Combine(AppContext.BaseDirectory, "colors.png");
-        using Bitmap bitmap = new(gradientPath);
+        const double unitDistance = 1D;
+        const double unitLightness = 0.7D;
 
-        if (bitmap.Width <= 0 || bitmap.Height <= 0)
+        if (distance <= unitDistance)
         {
-            throw new InvalidOperationException("colors.png must contain at least one pixel.");
+            double ratio = distance / unitDistance;
+            double easedRatio = Math.Pow(ratio, 0.82D);
+            return 1D - ((1D - unitLightness) * easedRatio);
         }
 
-        Color[] gradient = new Color[bitmap.Width];
-        int sampleRow = bitmap.Height / 2;
+        return unitLightness * Math.Exp(-0.58D * (distance - unitDistance));
+    }
 
-        for (int x = 0; x < bitmap.Width; x++)
+    private static double GetProjectedChroma(double distance)
+    {
+        const double unitDistance = 1D;
+        const double unitChroma = 0.2D;
+
+        if (distance <= unitDistance)
         {
-            gradient[x] = bitmap.GetPixel(x, sampleRow);
+            double ratio = distance / unitDistance;
+            return unitChroma * Math.Pow(ratio, 0.9D);
         }
 
-        return gradient;
+        return unitChroma * Math.Exp(-0.72D * (distance - unitDistance));
+    }
+
+    private static double GetProjectedHueDegrees(double angleRadians)
+    {
+        double angle = angleRadians * (180D / Math.PI);
+
+        if (angle < 0D)
+        {
+            angle += 360D;
+        }
+
+        return angle switch
+        {
+            <= 90D => Lerp(29D, 109D, angle / 90D),
+            <= 180D => Lerp(109D, 142D, (angle - 90D) / 90D),
+            <= 270D => Lerp(142D, 264D, (angle - 180D) / 90D),
+            _ => LerpWrapped(264D, 29D, (angle - 270D) / 90D),
+        };
+    }
+
+    private static Color OklchToSrgb(double lightness, double chroma, double hueDegrees)
+    {
+        lightness = Math.Clamp(lightness, 0D, 1D);
+        chroma = Math.Max(0D, chroma);
+
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            double hueRadians = hueDegrees * (Math.PI / 180D);
+            double a = chroma * Math.Cos(hueRadians);
+            double b = chroma * Math.Sin(hueRadians);
+            (double red, double green, double blue) = OklabToLinearSrgb(lightness, a, b);
+
+            if (IsInGamut(red) && IsInGamut(green) && IsInGamut(blue))
+            {
+                return Color.FromArgb(
+                    ToSrgbByte(red),
+                    ToSrgbByte(green),
+                    ToSrgbByte(blue));
+            }
+
+            chroma *= 0.82D;
+        }
+
+        double fallbackHueRadians = hueDegrees * (Math.PI / 180D);
+        double fallbackA = chroma * Math.Cos(fallbackHueRadians);
+        double fallbackB = chroma * Math.Sin(fallbackHueRadians);
+        (double fallbackRed, double fallbackGreen, double fallbackBlue) = OklabToLinearSrgb(lightness, fallbackA, fallbackB);
+        return Color.FromArgb(
+            ToSrgbByte(Math.Clamp(fallbackRed, 0D, 1D)),
+            ToSrgbByte(Math.Clamp(fallbackGreen, 0D, 1D)),
+            ToSrgbByte(Math.Clamp(fallbackBlue, 0D, 1D)));
+    }
+
+    private static (double Red, double Green, double Blue) OklabToLinearSrgb(double lightness, double a, double b)
+    {
+        double l = lightness + (0.3963377774D * a) + (0.2158037573D * b);
+        double m = lightness - (0.1055613458D * a) - (0.0638541728D * b);
+        double s = lightness - (0.0894841775D * a) - (1.2914855480D * b);
+
+        double l3 = l * l * l;
+        double m3 = m * m * m;
+        double s3 = s * s * s;
+
+        return (
+            +(4.0767416621D * l3) - (3.3077115913D * m3) + (0.2309699292D * s3),
+            -(1.2684380046D * l3) + (2.6097574011D * m3) - (0.3413193965D * s3),
+            -(0.0041960863D * l3) - (0.7034186147D * m3) + (1.7076147010D * s3));
+    }
+
+    private static bool IsInGamut(double value) => value is >= 0D and <= 1D;
+
+    private static int ToSrgbByte(double linear)
+    {
+        double srgb = linear <= 0.0031308D
+            ? 12.92D * linear
+            : (1.055D * Math.Pow(linear, 1D / 2.4D)) - 0.055D;
+        return (int)Math.Round(Math.Clamp(srgb, 0D, 1D) * 255D);
+    }
+
+    private static double Lerp(double start, double end, double amount)
+        => start + ((end - start) * amount);
+
+    private static double LerpWrapped(double start, double end, double amount)
+    {
+        double wrappedEnd = end;
+
+        if (wrappedEnd < start)
+        {
+            wrappedEnd += 360D;
+        }
+
+        double value = Lerp(start, wrappedEnd, amount);
+        return value >= 360D ? value - 360D : value;
     }
 
     private Vector4D TransformToObjectSpace(Vector4D point)
@@ -911,5 +1059,17 @@ public partial class Form1 : Form
         }
 
         return normalized;
+    }
+
+    private static double SmoothStep(double value)
+    {
+        value = Math.Clamp(value, 0D, 1D);
+        return value * value * (3D - (2D * value));
+    }
+
+    private enum OrientationPreset
+    {
+        Front,
+        Isometric,
     }
 }

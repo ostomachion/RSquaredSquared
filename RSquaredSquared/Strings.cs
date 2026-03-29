@@ -11,7 +11,6 @@ internal static class Strings
     internal static string ShapeLabel => Get(nameof(ShapeLabel));
     internal static string AutoRotateLabel => Get(nameof(AutoRotateLabel));
     internal static string RotationStepLabel => Get(nameof(RotationStepLabel));
-    internal static string AutoRotationDeltaLabel => Get(nameof(AutoRotationDeltaLabel));
     internal static string XyResolutionLabel => Get(nameof(XyResolutionLabel));
     internal static string WzResolutionLabel => Get(nameof(WzResolutionLabel));
     internal static string StateFormat => Get(nameof(StateFormat));
@@ -47,6 +46,8 @@ internal static class Strings
     internal static string ZoomInText => Get(nameof(ZoomInText));
     internal static string ZoomOutText => Get(nameof(ZoomOutText));
     internal static string ResetViewText => Get(nameof(ResetViewText));
+    internal static string ResetOrientationText => Get(nameof(ResetOrientationText));
+    internal static string IsometricOrientationText => Get(nameof(IsometricOrientationText));
     internal static string RotateNegativeText => Get(nameof(RotateNegativeText));
     internal static string RotatePositiveText => Get(nameof(RotatePositiveText));
     internal static string RotateXYLabel => Get(nameof(RotateXYLabel));
@@ -63,8 +64,6 @@ internal static class Strings
     internal static string AutoRotateAccessibleDescription => Get(nameof(AutoRotateAccessibleDescription));
     internal static string RotationStepAccessibleName => Get(nameof(RotationStepAccessibleName));
     internal static string RotationStepAccessibleDescription => Get(nameof(RotationStepAccessibleDescription));
-    internal static string RotationDeltaAccessibleName => Get(nameof(RotationDeltaAccessibleName));
-    internal static string RotationDeltaAccessibleDescription => Get(nameof(RotationDeltaAccessibleDescription));
     internal static string XyResolutionAccessibleName => Get(nameof(XyResolutionAccessibleName));
     internal static string XyResolutionAccessibleDescription => Get(nameof(XyResolutionAccessibleDescription));
     internal static string WzResolutionAccessibleName => Get(nameof(WzResolutionAccessibleName));

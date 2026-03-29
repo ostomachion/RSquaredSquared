@@ -36,8 +36,6 @@
             _autoRotateCheckBox = new CheckBox();
             _rotationStepLabel = new Label();
             _rotationStepUpDown = new NumericUpDown();
-            _rotationDeltaLabel = new Label();
-            _rotationDeltaUpDown = new NumericUpDown();
             _xyResolutionLabel = new Label();
             _xyResolutionUpDown = new NumericUpDown();
             _wzResolutionLabel = new Label();
@@ -60,6 +58,8 @@
             _viewLayout = new TableLayoutPanel();
             _zoomInButton = new Button();
             _zoomOutButton = new Button();
+            _resetOrientationButton = new Button();
+            _isometricOrientationButton = new Button();
             _resetButton = new Button();
             _viewerHostPanel = new Panel();
             _viewerCanvas = new SliceGridView();
@@ -94,7 +94,6 @@
             _controlsLabel = new Label();
             components = new System.ComponentModel.Container();
             ((System.ComponentModel.ISupportInitialize)_rotationStepUpDown).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)_rotationDeltaUpDown).BeginInit();
             ((System.ComponentModel.ISupportInitialize)_xyResolutionUpDown).BeginInit();
             ((System.ComponentModel.ISupportInitialize)_wzResolutionUpDown).BeginInit();
             _rootLayout.SuspendLayout();
@@ -139,9 +138,7 @@
             // 
             _controlsLayout.AutoSize = true;
             _controlsLayout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            _controlsLayout.ColumnCount = 12;
-            _controlsLayout.ColumnStyles.Add(new ColumnStyle());
-            _controlsLayout.ColumnStyles.Add(new ColumnStyle());
+            _controlsLayout.ColumnCount = 10;
             _controlsLayout.ColumnStyles.Add(new ColumnStyle());
             _controlsLayout.ColumnStyles.Add(new ColumnStyle());
             _controlsLayout.ColumnStyles.Add(new ColumnStyle());
@@ -157,12 +154,10 @@
             _controlsLayout.Controls.Add(_autoRotateCheckBox, 2, 0);
             _controlsLayout.Controls.Add(_rotationStepLabel, 3, 0);
             _controlsLayout.Controls.Add(_rotationStepUpDown, 4, 0);
-            _controlsLayout.Controls.Add(_rotationDeltaLabel, 5, 0);
-            _controlsLayout.Controls.Add(_rotationDeltaUpDown, 6, 0);
-            _controlsLayout.Controls.Add(_xyResolutionLabel, 7, 0);
-            _controlsLayout.Controls.Add(_xyResolutionUpDown, 8, 0);
-            _controlsLayout.Controls.Add(_wzResolutionLabel, 9, 0);
-            _controlsLayout.Controls.Add(_wzResolutionUpDown, 10, 0);
+            _controlsLayout.Controls.Add(_xyResolutionLabel, 5, 0);
+            _controlsLayout.Controls.Add(_xyResolutionUpDown, 6, 0);
+            _controlsLayout.Controls.Add(_wzResolutionLabel, 7, 0);
+            _controlsLayout.Controls.Add(_wzResolutionUpDown, 8, 0);
             _controlsLayout.Dock = DockStyle.Fill;
             _controlsLayout.Location = new Point(0, 0);
             _controlsLayout.Margin = new Padding(0, 0, 0, 12);
@@ -224,45 +219,23 @@
             _rotationStepUpDown.Value = new decimal(new int[] { 5, 0, 0, 0 });
             _rotationStepUpDown.ValueChanged += RotationSettingChanged;
             // 
-            // _rotationDeltaLabel
-            // 
-            _rotationDeltaLabel.Anchor = AnchorStyles.Left;
-            _rotationDeltaLabel.AutoSize = true;
-            _rotationDeltaLabel.Location = new Point(318, 7);
-            _rotationDeltaLabel.Name = "_rotationDeltaLabel";
-            _rotationDeltaLabel.Size = new Size(0, 25);
-            _rotationDeltaLabel.TabIndex = 5;
-            // 
-            // _rotationDeltaUpDown
-            // 
-            _rotationDeltaUpDown.DecimalPlaces = 1;
-            _rotationDeltaUpDown.Increment = new decimal(new int[] { 5, 0, 0, 65536 });
-            _rotationDeltaUpDown.Location = new Point(324, 3);
-            _rotationDeltaUpDown.Maximum = new decimal(new int[] { 180, 0, 0, 0 });
-            _rotationDeltaUpDown.Minimum = new decimal(new int[] { 5, 0, 0, 65536 });
-            _rotationDeltaUpDown.Name = "_rotationDeltaUpDown";
-            _rotationDeltaUpDown.Size = new Size(110, 31);
-            _rotationDeltaUpDown.TabIndex = 6;
-            _rotationDeltaUpDown.Value = new decimal(new int[] { 18, 0, 0, 0 });
-            _rotationDeltaUpDown.ValueChanged += RotationSettingChanged;
-            // 
             // _xyResolutionLabel
             // 
             _xyResolutionLabel.Anchor = AnchorStyles.Left;
             _xyResolutionLabel.AutoSize = true;
-            _xyResolutionLabel.Location = new Point(440, 7);
+            _xyResolutionLabel.Location = new Point(318, 7);
             _xyResolutionLabel.Name = "_xyResolutionLabel";
             _xyResolutionLabel.Size = new Size(0, 25);
-            _xyResolutionLabel.TabIndex = 7;
+            _xyResolutionLabel.TabIndex = 5;
             // 
             // _xyResolutionUpDown
             // 
-            _xyResolutionUpDown.Location = new Point(446, 3);
-            _xyResolutionUpDown.Maximum = new decimal(new int[] { 32, 0, 0, 0 });
+            _xyResolutionUpDown.Location = new Point(324, 3);
+            _xyResolutionUpDown.Maximum = new decimal(new int[] { 64, 0, 0, 0 });
             _xyResolutionUpDown.Minimum = new decimal(new int[] { 2, 0, 0, 0 });
             _xyResolutionUpDown.Name = "_xyResolutionUpDown";
             _xyResolutionUpDown.Size = new Size(80, 31);
-            _xyResolutionUpDown.TabIndex = 8;
+            _xyResolutionUpDown.TabIndex = 6;
             _xyResolutionUpDown.Value = new decimal(new int[] { 25, 0, 0, 0 });
             _xyResolutionUpDown.ValueChanged += ResolutionUpDown_ValueChanged;
             // 
@@ -270,19 +243,19 @@
             // 
             _wzResolutionLabel.Anchor = AnchorStyles.Left;
             _wzResolutionLabel.AutoSize = true;
-            _wzResolutionLabel.Location = new Point(532, 7);
+            _wzResolutionLabel.Location = new Point(410, 7);
             _wzResolutionLabel.Name = "_wzResolutionLabel";
             _wzResolutionLabel.Size = new Size(0, 25);
-            _wzResolutionLabel.TabIndex = 9;
+            _wzResolutionLabel.TabIndex = 7;
             // 
             // _wzResolutionUpDown
             // 
-            _wzResolutionUpDown.Location = new Point(538, 3);
-            _wzResolutionUpDown.Maximum = new decimal(new int[] { 32, 0, 0, 0 });
+            _wzResolutionUpDown.Location = new Point(416, 3);
+            _wzResolutionUpDown.Maximum = new decimal(new int[] { 64, 0, 0, 0 });
             _wzResolutionUpDown.Minimum = new decimal(new int[] { 2, 0, 0, 0 });
             _wzResolutionUpDown.Name = "_wzResolutionUpDown";
             _wzResolutionUpDown.Size = new Size(80, 31);
-            _wzResolutionUpDown.TabIndex = 10;
+            _wzResolutionUpDown.TabIndex = 8;
             _wzResolutionUpDown.Value = new decimal(new int[] { 25, 0, 0, 0 });
             _wzResolutionUpDown.ValueChanged += ResolutionUpDown_ValueChanged;
             // 
@@ -499,9 +472,12 @@
             _viewLayout.Location = new Point(10, 32);
             _viewLayout.Margin = new Padding(0);
             _viewLayout.Name = "_viewLayout";
-            _viewLayout.RowCount = 2;
-            _viewLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            _viewLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            _viewLayout.Controls.Add(_resetOrientationButton, 0, 1);
+            _viewLayout.Controls.Add(_isometricOrientationButton, 1, 1);
+            _viewLayout.RowCount = 3;
+            _viewLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33333F));
+            _viewLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33333F));
+            _viewLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33333F));
             _viewLayout.Size = new Size(154, 89);
             _viewLayout.TabIndex = 0;
             // 
@@ -525,14 +501,34 @@
             _zoomOutButton.UseVisualStyleBackColor = true;
             _zoomOutButton.Click += ActionButton_Click;
             // 
+            // _resetOrientationButton
+            // 
+            _resetOrientationButton.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            _resetOrientationButton.Location = new Point(3, 32);
+            _resetOrientationButton.Name = "_resetOrientationButton";
+            _resetOrientationButton.Size = new Size(71, 23);
+            _resetOrientationButton.TabIndex = 2;
+            _resetOrientationButton.UseVisualStyleBackColor = true;
+            _resetOrientationButton.Click += ActionButton_Click;
+            // 
+            // _isometricOrientationButton
+            // 
+            _isometricOrientationButton.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            _isometricOrientationButton.Location = new Point(80, 32);
+            _isometricOrientationButton.Name = "_isometricOrientationButton";
+            _isometricOrientationButton.Size = new Size(71, 23);
+            _isometricOrientationButton.TabIndex = 3;
+            _isometricOrientationButton.UseVisualStyleBackColor = true;
+            _isometricOrientationButton.Click += ActionButton_Click;
+            // 
             // _resetButton
             // 
             _viewLayout.SetColumnSpan(_resetButton, 2);
             _resetButton.Dock = DockStyle.Fill;
-            _resetButton.Location = new Point(3, 47);
+            _resetButton.Location = new Point(3, 61);
             _resetButton.Name = "_resetButton";
-            _resetButton.Size = new Size(148, 39);
-            _resetButton.TabIndex = 2;
+            _resetButton.Size = new Size(148, 25);
+            _resetButton.TabIndex = 4;
             _resetButton.UseVisualStyleBackColor = true;
             _resetButton.Click += ActionButton_Click;
             // 
@@ -923,7 +919,6 @@
             Padding = new Padding(12);
             StartPosition = FormStartPosition.CenterScreen;
             ((System.ComponentModel.ISupportInitialize)_rotationStepUpDown).EndInit();
-            ((System.ComponentModel.ISupportInitialize)_rotationDeltaUpDown).EndInit();
             ((System.ComponentModel.ISupportInitialize)_xyResolutionUpDown).EndInit();
             ((System.ComponentModel.ISupportInitialize)_wzResolutionUpDown).EndInit();
             _rootLayout.ResumeLayout(false);
@@ -967,8 +962,6 @@
         private CheckBox _autoRotateCheckBox;
         private Label _rotationStepLabel;
         private NumericUpDown _rotationStepUpDown;
-        private Label _rotationDeltaLabel;
-        private NumericUpDown _rotationDeltaUpDown;
         private Label _xyResolutionLabel;
         private NumericUpDown _xyResolutionUpDown;
         private Label _wzResolutionLabel;
@@ -991,6 +984,8 @@
         private TableLayoutPanel _viewLayout;
         private Button _zoomInButton;
         private Button _zoomOutButton;
+        private Button _resetOrientationButton;
+        private Button _isometricOrientationButton;
         private Button _resetButton;
         private Panel _viewerHostPanel;
         private SliceGridView _viewerCanvas;
