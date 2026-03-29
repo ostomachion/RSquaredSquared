@@ -10,6 +10,7 @@ public partial class Form1 : Form
     private const int DefaultWzResolution = 25;
     private const double BaseViewExtent = 1D;
     private const double ZoomFactor = 1.12D;
+    private const double DefaultZoom = 0.64D;
     private const double MinZoom = 0.35D;
     private const double MaxZoom = 6D;
     private const double SliceTolerance = 1E-9D;
@@ -27,6 +28,8 @@ public partial class Form1 : Form
     private Matrix4D _orientation = Matrix4D.Identity;
     private Matrix4D _inverseOrientation = Matrix4D.Identity;
     private long _lastAnimationTick;
+    private Point _lastDragPoint;
+    private bool _isDragging;
     private ShapeDefinition? _currentShape;
     private Vector4D _pan = Vector4D.Zero;
     private double _zoom = 1D;
@@ -103,18 +106,8 @@ public partial class Form1 : Form
         _rotationStepLabel.Text = Strings.RotationStepLabel;
         _xyResolutionLabel.Text = Strings.XyResolutionLabel;
         _wzResolutionLabel.Text = Strings.WzResolutionLabel;
-        _panXYGroupBox.Text = Strings.PanXYGroupTitle;
-        _panZWGroupBox.Text = Strings.PanZWGroupTitle;
-        _viewGroupBox.Text = Strings.ViewGroupTitle;
-        _rotateGroupBox.Text = Strings.RotateGroupTitle;
         _statusGroupBox.Text = Strings.StatusGroupTitle;
         _keyboardGroupBox.Text = Strings.KeyboardGroupTitle;
-        _rotateXYLabel.Text = Strings.RotateXYLabel;
-        _rotateXZLabel.Text = Strings.RotateXZLabel;
-        _rotateXWLabel.Text = Strings.RotateXWLabel;
-        _rotateYZLabel.Text = Strings.RotateYZLabel;
-        _rotateYWLabel.Text = Strings.RotateYWLabel;
-        _rotateZWLabel.Text = Strings.RotateZWLabel;
         _controlsLabel.Text = Strings.KeyboardHelpText;
         _viewerCanvas.AccessibleName = Strings.ViewerAccessibleName;
         _viewerCanvas.AccessibleDescription = Strings.ViewerAccessibleDescription;
@@ -132,31 +125,6 @@ public partial class Form1 : Form
 
     private void ConfigureActionButtons()
     {
-        ConfigureActionButton(_panLeftButton, Strings.PanXNegativeText, ViewerAction.PanXNegative);
-        ConfigureActionButton(_panRightButton, Strings.PanXPositiveText, ViewerAction.PanXPositive);
-        ConfigureActionButton(_panUpButton, Strings.PanYPositiveText, ViewerAction.PanYPositive);
-        ConfigureActionButton(_panDownButton, Strings.PanYNegativeText, ViewerAction.PanYNegative);
-        ConfigureActionButton(_panZNegativeButton, Strings.PanZNegativeText, ViewerAction.PanZNegative);
-        ConfigureActionButton(_panZPositiveButton, Strings.PanZPositiveText, ViewerAction.PanZPositive);
-        ConfigureActionButton(_panWNegativeButton, Strings.PanWNegativeText, ViewerAction.PanWNegative);
-        ConfigureActionButton(_panWPositiveButton, Strings.PanWPositiveText, ViewerAction.PanWPositive);
-        ConfigureActionButton(_zoomInButton, Strings.ZoomInText, ViewerAction.ZoomIn);
-        ConfigureActionButton(_zoomOutButton, Strings.ZoomOutText, ViewerAction.ZoomOut);
-        ConfigureActionButton(_resetOrientationButton, Strings.ResetOrientationText, ViewerAction.ResetOrientationFront);
-        ConfigureActionButton(_isometricOrientationButton, Strings.IsometricOrientationText, ViewerAction.ResetOrientationIsometric);
-        ConfigureActionButton(_resetButton, Strings.ResetViewText, ViewerAction.ResetView);
-        ConfigureActionButton(_rotateXYNegativeButton, Strings.RotateNegativeText, ViewerAction.RotateXYNegative);
-        ConfigureActionButton(_rotateXYPositiveButton, Strings.RotatePositiveText, ViewerAction.RotateXYPositive);
-        ConfigureActionButton(_rotateXZNegativeButton, Strings.RotateNegativeText, ViewerAction.RotateXZNegative);
-        ConfigureActionButton(_rotateXZPositiveButton, Strings.RotatePositiveText, ViewerAction.RotateXZPositive);
-        ConfigureActionButton(_rotateXWNegativeButton, Strings.RotateNegativeText, ViewerAction.RotateXWNegative);
-        ConfigureActionButton(_rotateXWPositiveButton, Strings.RotatePositiveText, ViewerAction.RotateXWPositive);
-        ConfigureActionButton(_rotateYZNegativeButton, Strings.RotateNegativeText, ViewerAction.RotateYZNegative);
-        ConfigureActionButton(_rotateYZPositiveButton, Strings.RotatePositiveText, ViewerAction.RotateYZPositive);
-        ConfigureActionButton(_rotateYWNegativeButton, Strings.RotateNegativeText, ViewerAction.RotateYWNegative);
-        ConfigureActionButton(_rotateYWPositiveButton, Strings.RotatePositiveText, ViewerAction.RotateYWPositive);
-        ConfigureActionButton(_rotateZWNegativeButton, Strings.RotateNegativeText, ViewerAction.RotateZWNegative);
-        ConfigureActionButton(_rotateZWPositiveButton, Strings.RotatePositiveText, ViewerAction.RotateZWPositive);
     }
 
     private static void ConfigureActionButton(Button button, string text, ViewerAction action)
@@ -253,7 +221,56 @@ public partial class Form1 : Form
 
     private void ViewerCanvas_MouseWheel(object? sender, MouseEventArgs e)
     {
-        ExecuteAction(e.Delta >= 0 ? ViewerAction.ZoomIn : ViewerAction.ZoomOut);
+        bool shiftPressed = (ModifierKeys & Keys.Shift) == Keys.Shift;
+        ViewerAction action = e.Delta >= 0
+            ? (shiftPressed ? ViewerAction.RotateXYPositive : ViewerAction.RotateZWNegative)
+            : (shiftPressed ? ViewerAction.RotateXYNegative : ViewerAction.RotateZWPositive);
+        ExecuteAction(action);
+    }
+
+    private void ViewerCanvas_MouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left)
+        {
+            return;
+        }
+
+        _lastDragPoint = e.Location;
+        _isDragging = true;
+        _viewerCanvas.Focus();
+    }
+
+    private void ViewerCanvas_MouseMove(object? sender, MouseEventArgs e)
+    {
+        if (!_isDragging)
+        {
+            return;
+        }
+
+        int deltaX = e.Location.X - _lastDragPoint.X;
+        int deltaY = e.Location.Y - _lastDragPoint.Y;
+
+        if (deltaX == 0 && deltaY == 0)
+        {
+            return;
+        }
+
+        bool shiftPressed = (ModifierKeys & Keys.Shift) == Keys.Shift;
+        ExecuteDragRotation(deltaX, deltaY, shiftPressed);
+        _lastDragPoint = e.Location;
+    }
+
+    private void ViewerCanvas_MouseUp(object? sender, MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Left)
+        {
+            _isDragging = false;
+        }
+    }
+
+    private void ViewerCanvas_MouseLeave(object? sender, EventArgs e)
+    {
+        _isDragging = false;
     }
 
     private void AnimationTimer_Tick(object? sender, EventArgs e)
@@ -366,6 +383,51 @@ public partial class Form1 : Form
         return true;
     }
 
+    private void ExecuteDragRotation(int deltaX, int deltaY, bool shiftPressed)
+    {
+        foreach (ViewerAction action in GetDragActions(deltaX, deltaY, shiftPressed))
+        {
+            ExecuteAction(action);
+        }
+    }
+
+    private static IEnumerable<ViewerAction> GetDragActions(int deltaX, int deltaY, bool shiftPressed)
+    {
+        const int threshold = 6;
+        int horizontalSteps = Math.Abs(deltaX) / threshold;
+        int verticalSteps = Math.Abs(deltaY) / threshold;
+
+        ViewerAction? horizontalAction = deltaX switch
+        {
+            > 0 => shiftPressed ? ViewerAction.RotateYWNegative : ViewerAction.RotateXWPositive,
+            < 0 => shiftPressed ? ViewerAction.RotateYWPositive : ViewerAction.RotateXWNegative,
+            _ => null,
+        };
+
+        ViewerAction? verticalAction = deltaY switch
+        {
+            > 0 => shiftPressed ? ViewerAction.RotateXZNegative : ViewerAction.RotateYZPositive,
+            < 0 => shiftPressed ? ViewerAction.RotateXZPositive : ViewerAction.RotateYZNegative,
+            _ => null,
+        };
+
+        if (horizontalAction is not null)
+        {
+            for (int index = 0; index < horizontalSteps; index++)
+            {
+                yield return horizontalAction.Value;
+            }
+        }
+
+        if (verticalAction is not null)
+        {
+            for (int index = 0; index < verticalSteps; index++)
+            {
+                yield return verticalAction.Value;
+            }
+        }
+    }
+
     private bool ApplyRotationInput(RotationPlane plane, int direction)
     {
         double delta = DegreesToRadians((double)_rotationStepUpDown.Value);
@@ -434,7 +496,7 @@ public partial class Form1 : Form
         _orientation = Matrix4D.Identity;
         _inverseOrientation = Matrix4D.Identity;
         _pan = Vector4D.Zero;
-        _zoom = 1D;
+        _zoom = DefaultZoom;
 
         if (seedAutoRotation)
         {
@@ -538,16 +600,9 @@ public partial class Form1 : Form
         int wzResolution = CurrentWzResolution;
         int sampleResolution = CurrentXyResolution;
         double extent = ViewExtent;
-        Vector4D[] transformedVertices = GetTransformedVertices(_currentShape.Topology);
 
-        using SolidBrush tileBackgroundBrush = new(Color.FromArgb(33, 39, 54));
         using SolidBrush contentBackgroundBrush = new(Color.FromArgb(10, 13, 20));
         using SolidBrush fillBrush = new(Color.FromArgb(90, 186, 255));
-        using SolidBrush sliceFaceBrush = new(Color.FromArgb(64, 255, 255, 255));
-        using SolidBrush sliceVertexBrush = new(Color.FromArgb(255, 255, 214, 102));
-        using Pen tileBorderPen = new(Color.FromArgb(84, 94, 112));
-        using Pen axisPen = new(Color.FromArgb(56, 72, 100));
-        using Pen sliceEdgePen = new(Color.FromArgb(255, 255, 214, 102), 1.4F);
 
         for (int row = 0; row < wzResolution; row++)
         {
@@ -565,15 +620,8 @@ public partial class Form1 : Form
                     wSlice,
                     extent,
                     sampleResolution,
-                    tileBackgroundBrush,
                     contentBackgroundBrush,
                     fillBrush,
-                    tileBorderPen,
-                    axisPen,
-                    sliceFaceBrush,
-                    sliceEdgePen,
-                    sliceVertexBrush,
-                    transformedVertices,
                     _currentShape);
             }
         }
@@ -586,15 +634,8 @@ public partial class Form1 : Form
         double wSlice,
         double extent,
         int sampleResolution,
-        Brush tileBackgroundBrush,
         Brush contentBackgroundBrush,
         SolidBrush fillBrush,
-        Pen tileBorderPen,
-        Pen axisPen,
-        Brush sliceFaceBrush,
-        Pen sliceEdgePen,
-        Brush sliceVertexBrush,
-        IReadOnlyList<Vector4D> transformedVertices,
         ShapeDefinition shape)
     {
         Rectangle contentBounds = tileBounds;
@@ -626,86 +667,6 @@ public partial class Form1 : Form
                 graphics.FillRectangle(fillBrush, cellBounds);
             }
         }
-
-        DrawSliceOverlay(
-            graphics,
-            contentBounds,
-            extent,
-            zSlice,
-            wSlice,
-            shape.Topology,
-            transformedVertices,
-            sliceFaceBrush,
-            sliceEdgePen,
-            sliceVertexBrush);
-    }
-
-    private void DrawSliceOverlay(
-        Graphics graphics,
-        Rectangle contentBounds,
-        double extent,
-        double zSlice,
-        double wSlice,
-        ShapeTopology? topology,
-        IReadOnlyList<Vector4D> transformedVertices,
-        Brush sliceFaceBrush,
-        Pen sliceEdgePen,
-        Brush sliceVertexBrush)
-    {
-        if (topology is null || transformedVertices.Count == 0)
-        {
-            return;
-        }
-
-        List<PointF> polygonPoints = GetSlicePolygonPoints(topology, transformedVertices, zSlice, wSlice);
-
-        if (polygonPoints.Count == 0)
-        {
-            return;
-        }
-
-        PointF[] projectedPoints = ProjectSlicePoints(polygonPoints, contentBounds, extent);
-
-        if (projectedPoints.Length >= 3)
-        {
-            SmoothingMode priorSmoothingMode = graphics.SmoothingMode;
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            graphics.FillPolygon(sliceFaceBrush, projectedPoints);
-            graphics.DrawPolygon(sliceEdgePen, projectedPoints);
-            DrawSliceVertices(graphics, projectedPoints, sliceVertexBrush);
-            graphics.SmoothingMode = priorSmoothingMode;
-            return;
-        }
-
-        if (projectedPoints.Length == 2)
-        {
-            SmoothingMode priorSmoothingMode = graphics.SmoothingMode;
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            graphics.DrawLine(sliceEdgePen, projectedPoints[0], projectedPoints[1]);
-            DrawSliceVertices(graphics, projectedPoints, sliceVertexBrush);
-            graphics.SmoothingMode = priorSmoothingMode;
-            return;
-        }
-
-        DrawSliceVertices(graphics, projectedPoints, sliceVertexBrush);
-    }
-
-    private void DrawAxes(Graphics graphics, Rectangle contentBounds, double extent, Pen axisPen)
-    {
-        const float xAxisPosition = 0.5F;
-        const float yAxisPosition = 0.5F;
-
-        if (xAxisPosition is >= 0F and <= 1F)
-        {
-            float x = contentBounds.Left + MathF.Round(contentBounds.Width * xAxisPosition);
-            graphics.DrawLine(axisPen, x, contentBounds.Top, x, contentBounds.Bottom);
-        }
-
-        if (yAxisPosition is >= 0F and <= 1F)
-        {
-            float y = contentBounds.Top + MathF.Round(contentBounds.Height * yAxisPosition);
-            graphics.DrawLine(axisPen, contentBounds.Left, y, contentBounds.Right, y);
-        }
     }
 
     private static Rectangle GetPartitionBounds(Rectangle bounds, int row, int column, int count)
@@ -717,162 +678,6 @@ public partial class Form1 : Form
 
         return Rectangle.FromLTRB(left, top, right, bottom);
     }
-
-    private Vector4D[] GetTransformedVertices(ShapeTopology? topology)
-    {
-        if (topology is null)
-        {
-            return [];
-        }
-
-        Vector4D[] transformedVertices = new Vector4D[topology.Vertices.Count];
-
-        for (int index = 0; index < topology.Vertices.Count; index++)
-        {
-            transformedVertices[index] = TransformToViewerSpace(topology.Vertices[index]);
-        }
-
-        return transformedVertices;
-    }
-
-    private static List<PointF> GetSlicePolygonPoints(
-        ShapeTopology topology,
-        IReadOnlyList<Vector4D> transformedVertices,
-        double zSlice,
-        double wSlice)
-    {
-        List<PointF> polygonPoints = [];
-
-        foreach (EdgeDefinition edge in topology.Edges)
-        {
-            Vector4D start = transformedVertices[edge.StartVertexIndex];
-            Vector4D end = transformedVertices[edge.EndVertexIndex];
-            AddSliceIntersections(polygonPoints, start, end, zSlice, wSlice);
-        }
-
-        return SortDistinctPoints(polygonPoints);
-    }
-
-    private static void AddSliceIntersections(List<PointF> points, Vector4D start, Vector4D end, double zSlice, double wSlice)
-    {
-        double? tZ = TryGetSliceParameter(start.Z, end.Z, zSlice);
-        double? tW = TryGetSliceParameter(start.W, end.W, wSlice);
-
-        if (tZ is null || tW is null)
-        {
-            return;
-        }
-
-        if (double.IsNaN(tZ.Value) && double.IsNaN(tW.Value))
-        {
-            points.Add(new PointF((float)start.X, (float)start.Y));
-            points.Add(new PointF((float)end.X, (float)end.Y));
-            return;
-        }
-
-        double parameter = double.IsNaN(tZ.Value) ? tW.Value : tZ.Value;
-
-        if (!double.IsNaN(tZ.Value) && !double.IsNaN(tW.Value) && Math.Abs(tZ.Value - tW.Value) > SliceTolerance)
-        {
-            return;
-        }
-
-        if (parameter < -SliceTolerance || parameter > 1D + SliceTolerance)
-        {
-            return;
-        }
-
-        parameter = Math.Clamp(parameter, 0D, 1D);
-        float x = (float)(start.X + ((end.X - start.X) * parameter));
-        float y = (float)(start.Y + ((end.Y - start.Y) * parameter));
-        points.Add(new PointF(x, y));
-    }
-
-    private static double? TryGetSliceParameter(double start, double end, double slice)
-    {
-        double delta = end - start;
-
-        if (Math.Abs(delta) <= SliceTolerance)
-        {
-            return Math.Abs(start - slice) <= SliceTolerance ? double.NaN : null;
-        }
-
-        return (slice - start) / delta;
-    }
-
-    private static List<PointF> SortDistinctPoints(List<PointF> points)
-    {
-        List<PointF> distinctPoints = [];
-
-        foreach (PointF point in points)
-        {
-            if (distinctPoints.Exists(existing => AreClose(existing, point)))
-            {
-                continue;
-            }
-
-            distinctPoints.Add(point);
-        }
-
-        if (distinctPoints.Count <= 2)
-        {
-            return distinctPoints;
-        }
-
-        float centroidX = 0F;
-        float centroidY = 0F;
-
-        foreach (PointF point in distinctPoints)
-        {
-            centroidX += point.X;
-            centroidY += point.Y;
-        }
-
-        centroidX /= distinctPoints.Count;
-        centroidY /= distinctPoints.Count;
-
-        distinctPoints.Sort((left, right) =>
-            Math.Atan2(left.Y - centroidY, left.X - centroidX)
-                .CompareTo(Math.Atan2(right.Y - centroidY, right.X - centroidX)));
-        return distinctPoints;
-    }
-
-    private static PointF[] ProjectSlicePoints(IReadOnlyList<PointF> points, Rectangle contentBounds, double extent)
-    {
-        PointF[] projectedPoints = new PointF[points.Count];
-
-        for (int index = 0; index < points.Count; index++)
-        {
-            projectedPoints[index] = ProjectSlicePoint(points[index], contentBounds, extent);
-        }
-
-        return projectedPoints;
-    }
-
-    private static PointF ProjectSlicePoint(PointF point, Rectangle contentBounds, double extent)
-    {
-        float xRatio = (float)((point.X + extent) / (extent * 2D));
-        float yRatio = (float)((extent - point.Y) / (extent * 2D));
-        xRatio = Math.Clamp(xRatio, 0F, 1F);
-        yRatio = Math.Clamp(yRatio, 0F, 1F);
-
-        return new PointF(
-            contentBounds.Left + (contentBounds.Width * xRatio),
-            contentBounds.Top + (contentBounds.Height * yRatio));
-    }
-
-    private static void DrawSliceVertices(Graphics graphics, IReadOnlyList<PointF> points, Brush vertexBrush)
-    {
-        const float radius = 2.6F;
-
-        foreach (PointF point in points)
-        {
-            graphics.FillEllipse(vertexBrush, point.X - radius, point.Y - radius, radius * 2F, radius * 2F);
-        }
-    }
-
-    private static bool AreClose(PointF left, PointF right)
-        => Math.Abs(left.X - right.X) <= 0.001F && Math.Abs(left.Y - right.Y) <= 0.001F;
 
     private Color GetPixelColor(Vector4D samplePoint)
     {
