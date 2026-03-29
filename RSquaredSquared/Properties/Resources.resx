@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve">
+    <value>4D Geometry Viewer</value>
+  </data>
+  <data name="ShapeLabel" xml:space="preserve">
+    <value>Shape:</value>
+  </data>
+  <data name="AutoRotateLabel" xml:space="preserve">
+    <value>Auto rotate</value>
+  </data>
+  <data name="RotationStepLabel" xml:space="preserve">
+    <value>Step (deg):</value>
+  </data>
+  <data name="AutoRotationDeltaLabel" xml:space="preserve">
+    <value>Auto delta (deg/s):</value>
+  </data>
+  <data name="XyResolutionLabel" xml:space="preserve">
+    <value>XY resolution:</value>
+  </data>
+  <data name="WzResolutionLabel" xml:space="preserve">
+    <value>WZ resolution:</value>
+  </data>
+  <data name="StateFormat" xml:space="preserve">
+    <value>Zoom {0:0.00} | Pan [{1:0.00}, {2:0.00}, {3:0.00}, {4:0.00}] | Auto {5}</value>
+  </data>
+  <data name="RotationFormat" xml:space="preserve">
+    <value>Rot xy {0:0.0}° xz {1:0.0}° xw {2:0.0}° yz {3:0.0}° yw {4:0.0}° zw {5:0.0}°</value>
+  </data>
+  <data name="StatusSummaryFormat" xml:space="preserve">
+    <value>Shape {0} | Step {1:0.0}° | Auto delta {2:0.0}°/s | XY {3} | WZ {4} | Auto {5}</value>
+  </data>
+  <data name="AutoStateOn" xml:space="preserve">
+    <value>on</value>
+  </data>
+  <data name="AutoStateOff" xml:space="preserve">
+    <value>off</value>
+  </data>
+  <data name="ShapeTesseractName" xml:space="preserve">
+    <value>Tesseract</value>
+  </data>
+  <data name="ShapeCubinderName" xml:space="preserve">
+    <value>Cubinder</value>
+  </data>
+  <data name="ShapeSpherinderName" xml:space="preserve">
+    <value>Spherinder</value>
+  </data>
+  <data name="ShapeDuocylinderName" xml:space="preserve">
+    <value>Duocylinder</value>
+  </data>
+  <data name="ShapeHypersphereName" xml:space="preserve">
+    <value>Hypersphere</value>
+  </data>
+  <data name="ShapeSpheritorusName" xml:space="preserve">
+    <value>Spheritorus</value>
+  </data>
+  <data name="ShapeTigerName" xml:space="preserve">
+    <value>Tiger</value>
+  </data>
+  <data name="ShapeTorisphereName" xml:space="preserve">
+    <value>Torisphere</value>
+  </data>
+  <data name="ShapeTorinderName" xml:space="preserve">
+    <value>Torinder</value>
+  </data>
+  <data name="ShapeDitorusName" xml:space="preserve">
+    <value>Ditorus</value>
+  </data>
+  <data name="PanXYGroupTitle" xml:space="preserve">
+    <value>Pan X / Y</value>
+  </data>
+  <data name="PanZWGroupTitle" xml:space="preserve">
+    <value>Pan Z / W</value>
+  </data>
+  <data name="ViewGroupTitle" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="RotateGroupTitle" xml:space="preserve">
+    <value>Rotate 4D planes</value>
+  </data>
+  <data name="StatusGroupTitle" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="KeyboardGroupTitle" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="KeyboardHelpText" xml:space="preserve">
+    <value>Click the grid to focus keyboard input.
+
+Rotate
+  Q / E  ZW- / ZW+    A / D  XW- / XW+
+  W / S  YZ- / YZ+    Shift+S / Shift+W  XZ- / XZ+
+  Shift+Q / Shift+E  XY+ / XY-    Shift+D / Shift+A  YW- / YW+
+
+Move object
+  Left / Right  W    Up / Down  Z+
+  Shift+Left / Shift+Right  X
+  Shift+Up / Shift+Down  Y+
+
+ View
+  + / -  zoom    0  reset</value>
+  </data>
+  <data name="PanXNegativeText" xml:space="preserve">
+    <value>X-</value>
+  </data>
+  <data name="PanXPositiveText" xml:space="preserve">
+    <value>X+</value>
+  </data>
+  <data name="PanYNegativeText" xml:space="preserve">
+    <value>Y-</value>
+  </data>
+  <data name="PanYPositiveText" xml:space="preserve">
+    <value>Y+</value>
+  </data>
+  <data name="PanZNegativeText" xml:space="preserve">
+    <value>Z-</value>
+  </data>
+  <data name="PanZPositiveText" xml:space="preserve">
+    <value>Z+</value>
+  </data>
+  <data name="PanWNegativeText" xml:space="preserve">
+    <value>W-</value>
+  </data>
+  <data name="PanWPositiveText" xml:space="preserve">
+    <value>W+</value>
+  </data>
+  <data name="ZoomInText" xml:space="preserve">
+    <value>Zoom +</value>
+  </data>
+  <data name="ZoomOutText" xml:space="preserve">
+    <value>Zoom -</value>
+  </data>
+  <data name="ResetViewText" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="RotateNegativeText" xml:space="preserve">
+    <value>-</value>
+  </data>
+  <data name="RotatePositiveText" xml:space="preserve">
+    <value>+</value>
+  </data>
+  <data name="RotateXYLabel" xml:space="preserve">
+    <value>XY</value>
+  </data>
+  <data name="RotateXZLabel" xml:space="preserve">
+    <value>XZ</value>
+  </data>
+  <data name="RotateXWLabel" xml:space="preserve">
+    <value>XW</value>
+  </data>
+  <data name="RotateYZLabel" xml:space="preserve">
+    <value>YZ</value>
+  </data>
+  <data name="RotateYWLabel" xml:space="preserve">
+    <value>YW</value>
+  </data>
+  <data name="RotateZWLabel" xml:space="preserve">
+    <value>ZW</value>
+  </data>
+  <data name="ViewerAccessibleName" xml:space="preserve">
+    <value>4D geometry slice viewer</value>
+  </data>
+  <data name="ViewerAccessibleDescription" xml:space="preserve">
+    <value>Displays tiled xy cross-sections sampled across the z and w axes.</value>
+  </data>
+  <data name="ShapeComboAccessibleName" xml:space="preserve">
+    <value>Shape selector</value>
+  </data>
+  <data name="ShapeComboAccessibleDescription" xml:space="preserve">
+    <value>Chooses which 4D shape to display.</value>
+  </data>
+  <data name="AutoRotateAccessibleName" xml:space="preserve">
+    <value>Auto rotation toggle</value>
+  </data>
+  <data name="AutoRotateAccessibleDescription" xml:space="preserve">
+    <value>Turns continuous 4D rotation on or off.</value>
+  </data>
+  <data name="RotationStepAccessibleName" xml:space="preserve">
+    <value>Rotation step</value>
+  </data>
+  <data name="RotationStepAccessibleDescription" xml:space="preserve">
+    <value>Controls the fixed angle applied per key press when auto rotation is off.</value>
+  </data>
+  <data name="RotationDeltaAccessibleName" xml:space="preserve">
+    <value>Auto rotation delta</value>
+  </data>
+  <data name="RotationDeltaAccessibleDescription" xml:space="preserve">
+    <value>Controls how much angular velocity each key press adds when auto rotation is on.</value>
+  </data>
+  <data name="XyResolutionAccessibleName" xml:space="preserve">
+    <value>XY resolution</value>
+  </data>
+  <data name="XyResolutionAccessibleDescription" xml:space="preserve">
+    <value>Controls the x and y sampling count used inside each tile.</value>
+  </data>
+  <data name="WzResolutionAccessibleName" xml:space="preserve">
+    <value>WZ resolution</value>
+  </data>
+  <data name="WzResolutionAccessibleDescription" xml:space="preserve">
+    <value>Controls the number of tiles sampled across the z and w axes.</value>
+  </data>
+</root>
