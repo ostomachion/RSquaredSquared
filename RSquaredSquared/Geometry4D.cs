@@ -89,22 +89,16 @@ internal sealed class Matrix4D
 
     public Vector4D Transform(Vector4D vector)
     {
-        double[] values = [vector.X, vector.Y, vector.Z, vector.W];
-        double[] result = new double[4];
+        double x = vector.X;
+        double y = vector.Y;
+        double z = vector.Z;
+        double w = vector.W;
 
-        for (int row = 0; row < 4; row++)
-        {
-            double value = 0D;
-
-            for (int column = 0; column < 4; column++)
-            {
-                value += _elements[row, column] * values[column];
-            }
-
-            result[row] = value;
-        }
-
-        return new Vector4D(result[0], result[1], result[2], result[3]);
+        return new Vector4D(
+            (_elements[0, 0] * x) + (_elements[0, 1] * y) + (_elements[0, 2] * z) + (_elements[0, 3] * w),
+            (_elements[1, 0] * x) + (_elements[1, 1] * y) + (_elements[1, 2] * z) + (_elements[1, 3] * w),
+            (_elements[2, 0] * x) + (_elements[2, 1] * y) + (_elements[2, 2] * z) + (_elements[2, 3] * w),
+            (_elements[3, 0] * x) + (_elements[3, 1] * y) + (_elements[3, 2] * z) + (_elements[3, 3] * w));
     }
 }
 
