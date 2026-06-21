@@ -44,6 +44,7 @@
             _leftToolsLayout = new TableLayoutPanel();
             _viewerHostPanel = new Panel();
             _viewerCanvas = new SliceGridView();
+            _viewerCanvas2 = new SliceGridView();
             _rightToolsLayout = new TableLayoutPanel();
             _statusGroupBox = new GroupBox();
             _statusLayout = new TableLayoutPanel();
@@ -246,6 +247,7 @@
             // _viewerHostPanel
             // 
             _viewerHostPanel.Controls.Add(_viewerCanvas);
+            _viewerHostPanel.Controls.Add(_viewerCanvas2);
             _viewerHostPanel.Dock = DockStyle.Fill;
             _viewerHostPanel.Location = new Point(332, 0);
             _viewerHostPanel.Margin = new Padding(0);
@@ -270,6 +272,23 @@
             _viewerCanvas.MouseMove += ViewerCanvas_MouseMove;
             _viewerCanvas.MouseUp += ViewerCanvas_MouseUp;
             _viewerCanvas.MouseWheel += ViewerCanvas_MouseWheel;
+            // 
+            // _viewerCanvas2
+            // 
+            _viewerCanvas2.AccessibleRole = AccessibleRole.Graphic;
+            _viewerCanvas2.Anchor = AnchorStyles.None;
+            _viewerCanvas2.Location = new Point(107, 0);
+            _viewerCanvas2.Margin = new Padding(0);
+            _viewerCanvas2.Name = "_viewerCanvas2";
+            _viewerCanvas2.Size = new Size(567, 567);
+            _viewerCanvas2.TabIndex = 2;
+            _viewerCanvas2.Paint += ViewerCanvas2_Paint;
+            _viewerCanvas2.KeyDown += ViewerCanvas_KeyDown;
+            _viewerCanvas2.MouseDown += ViewerCanvas_MouseDown;
+            _viewerCanvas2.MouseLeave += ViewerCanvas_MouseLeave;
+            _viewerCanvas2.MouseMove += ViewerCanvas_MouseMove;
+            _viewerCanvas2.MouseUp += ViewerCanvas_MouseUp;
+            _viewerCanvas2.MouseWheel += ViewerCanvas_MouseWheel;
             // 
             // _rightToolsLayout
             // 
@@ -430,6 +449,7 @@
         private TableLayoutPanel _leftToolsLayout;
         private Panel _viewerHostPanel;
         private SliceGridView _viewerCanvas;
+        private SliceGridView _viewerCanvas2;
         private TableLayoutPanel _rightToolsLayout;
         private GroupBox _statusGroupBox;
         private TableLayoutPanel _statusLayout;

@@ -33,6 +33,8 @@ public partial class Form1 : Form
     private ShapeDefinition? _currentShape;
     private Vector4D _pan = Vector4D.Zero;
     private double _zoom = 1D;
+    private Color _crosshairColor1 = Color.White;
+    private Color _crosshairColor2 = Color.White;
 
     public Form1()
     {
@@ -111,6 +113,8 @@ public partial class Form1 : Form
         _controlsLabel.Text = Strings.KeyboardHelpText;
         _viewerCanvas.AccessibleName = Strings.ViewerAccessibleName;
         _viewerCanvas.AccessibleDescription = Strings.ViewerAccessibleDescription;
+        _viewerCanvas2.AccessibleName = Strings.ViewerAccessibleName;
+        _viewerCanvas2.AccessibleDescription = Strings.ViewerAccessibleDescription;
         _shapeComboBox.AccessibleName = Strings.ShapeComboAccessibleName;
         _shapeComboBox.AccessibleDescription = Strings.ShapeComboAccessibleDescription;
         _autoRotateCheckBox.AccessibleName = Strings.AutoRotateAccessibleName;
@@ -160,17 +164,27 @@ public partial class Form1 : Form
 
     private void UpdateViewerCanvasBounds()
     {
-        int sideLength = Math.Min(_viewerHostPanel.ClientSize.Width, _viewerHostPanel.ClientSize.Height);
+        int availableWidth = _viewerHostPanel.ClientSize.Width;
+        int availableHeight = _viewerHostPanel.ClientSize.Height;
 
-        if (sideLength <= 0)
+        if (availableWidth <= 0 || availableHeight <= 0)
         {
             return;
         }
 
-        _viewerCanvas.Size = new Size(sideLength, sideLength);
+        int spacing = 12;
+        int canvasWidth = (availableWidth - spacing) / 2;
+        int canvasHeight = Math.Min(canvasWidth, availableHeight);
+
+        _viewerCanvas.Size = new Size(canvasHeight, canvasHeight);
         _viewerCanvas.Location = new Point(
-            (_viewerHostPanel.ClientSize.Width - sideLength) / 2,
-            (_viewerHostPanel.ClientSize.Height - sideLength) / 2);
+            (canvasWidth - canvasHeight) / 2,
+            (availableHeight - canvasHeight) / 2);
+
+        _viewerCanvas2.Size = new Size(canvasHeight, canvasHeight);
+        _viewerCanvas2.Location = new Point(
+            canvasWidth + spacing + ((canvasWidth - canvasHeight) / 2),
+            (availableHeight - canvasHeight) / 2);
     }
 
     private void ShapeComboBox_SelectedIndexChanged(object? sender, EventArgs e)
@@ -178,12 +192,14 @@ public partial class Form1 : Form
         _currentShape = _shapeComboBox.SelectedItem as ShapeDefinition;
         UpdateStateLabel();
         _viewerCanvas.Invalidate();
+        _viewerCanvas2.Invalidate();
     }
 
     private void AutoRotateCheckBox_CheckedChanged(object? sender, EventArgs e)
     {
         UpdateStateLabel();
         _viewerCanvas.Invalidate();
+        _viewerCanvas2.Invalidate();
     }
 
     private void RotationSettingChanged(object? sender, EventArgs e)
@@ -195,6 +211,7 @@ public partial class Form1 : Form
     {
         UpdateStateLabel();
         _viewerCanvas.Invalidate();
+        _viewerCanvas2.Invalidate();
     }
 
     private void ActionButton_Click(object? sender, EventArgs e)
@@ -286,14 +303,27 @@ public partial class Form1 : Form
         double elapsedSeconds = (currentTick - _lastAnimationTick) / (double)Stopwatch.Frequency;
         _lastAnimationTick = currentTick;
 
+        _crosshairColor1 = Color.FromArgb(
+            _random.Next(256),
+            _random.Next(256),
+            _random.Next(256));
+
+        _crosshairColor2 = Color.FromArgb(
+            _random.Next(256),
+            _random.Next(256),
+            _random.Next(256));
+
         if (!_autoRotateCheckBox.Checked)
         {
+            _viewerCanvas.Invalidate();
+            _viewerCanvas2.Invalidate();
             return;
         }
 
         UpdateAutoRotation(elapsedSeconds);
         UpdateStateLabel();
         _viewerCanvas.Invalidate();
+        _viewerCanvas2.Invalidate();
     }
 
     private bool TryHandleViewerKey(Keys keyCode, Keys modifiers)
@@ -380,6 +410,7 @@ public partial class Form1 : Form
 
         UpdateStateLabel();
         _viewerCanvas.Invalidate();
+        _viewerCanvas2.Invalidate();
         return true;
     }
 
@@ -579,55 +610,165 @@ public partial class Form1 : Form
 
     private void ViewerCanvas_Paint(object? sender, PaintEventArgs e)
     {
+        DrawSliceGrid(e.Graphics, _viewerCanvas.ClientRectangle, SliceMode.XYonWZ);
+    }
+
+    private void ViewerCanvas2_Paint(object? sender, PaintEventArgs e)
+    {
+        DrawSliceGrid(e.Graphics, _viewerCanvas2.ClientRectangle, SliceMode.WZonXY);
+    }
+
+    private enum SliceMode
+    {
+        XYonWZ,
+        WZonXY,
+    }
+
+    private void DrawSliceGrid(Graphics graphics, Rectangle availableBounds, SliceMode mode)
+    {
         if (_currentShape is null)
         {
             return;
         }
 
-        Graphics graphics = e.Graphics;
         graphics.Clear(_viewerCanvas.BackColor);
         graphics.SmoothingMode = SmoothingMode.None;
         graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
         graphics.PixelOffsetMode = PixelOffsetMode.Half;
-
-        Rectangle availableBounds = _viewerCanvas.ClientRectangle;
 
         if (availableBounds.Width <= 0 || availableBounds.Height <= 0)
         {
             return;
         }
 
-        int wzResolution = CurrentWzResolution;
-        int sampleResolution = CurrentXyResolution;
+        int outerResolution;
+        int innerResolution;
+
+        if (mode == SliceMode.XYonWZ)
+        {
+            outerResolution = CurrentWzResolution;
+            innerResolution = CurrentXyResolution;
+        }
+        else
+        {
+            outerResolution = CurrentXyResolution;
+            innerResolution = CurrentWzResolution;
+        }
+
         double extent = ViewExtent;
 
         using SolidBrush contentBackgroundBrush = new(Color.FromArgb(10, 13, 20));
         using SolidBrush fillBrush = new(Color.FromArgb(90, 186, 255));
 
-        for (int row = 0; row < wzResolution; row++)
+        for (int row = 0; row < outerResolution; row++)
         {
-            double zSlice = SampleAtCellCenter(row, extent, -extent, wzResolution);
-
-            for (int column = 0; column < wzResolution; column++)
+            for (int column = 0; column < outerResolution; column++)
             {
-                double wSlice = SampleAtCellCenter(column, -extent, extent, wzResolution);
-                Rectangle tileBounds = GetPartitionBounds(availableBounds, row, column, wzResolution);
+                Rectangle tileBounds = GetPartitionBounds(availableBounds, row, column, outerResolution);
 
-                DrawSliceTile(
-                    graphics,
-                    tileBounds,
-                    zSlice,
-                    wSlice,
-                    extent,
-                    sampleResolution,
-                    contentBackgroundBrush,
-                    fillBrush,
-                    _currentShape);
+                if (mode == SliceMode.XYonWZ)
+                {
+                    double zSlice = SampleAtCellCenter(row, extent, -extent, outerResolution);
+                    double wSlice = SampleAtCellCenter(column, -extent, extent, outerResolution);
+
+                    DrawSliceTileXYonWZ(
+                        graphics,
+                        tileBounds,
+                        zSlice,
+                        wSlice,
+                        extent,
+                        innerResolution,
+                        contentBackgroundBrush,
+                        fillBrush,
+                        _currentShape,
+                        mode);
+                }
+                else
+                {
+                    double ySlice = SampleAtCellCenter(row, extent, -extent, outerResolution);
+                    double xSlice = SampleAtCellCenter(column, -extent, extent, outerResolution);
+
+                    DrawSliceTileWZonXY(
+                        graphics,
+                        tileBounds,
+                        xSlice,
+                        ySlice,
+                        extent,
+                        innerResolution,
+                        contentBackgroundBrush,
+                        fillBrush,
+                        _currentShape,
+                        mode);
+                }
             }
         }
+
+        DrawCrosshair(graphics, availableBounds);
     }
 
-    private void DrawSliceTile(
+    private void DrawCrosshair(Graphics graphics, Rectangle bounds)
+    {
+        int centerX = bounds.Left + (bounds.Width / 2);
+        int centerY = bounds.Top + (bounds.Height / 2);
+        int leftQuarter = bounds.Left + (bounds.Width / 4);
+        int rightQuarter = bounds.Left + (3 * bounds.Width / 4);
+        int topQuarter = bounds.Top + (bounds.Height / 4);
+        int bottomQuarter = bounds.Top + (3 * bounds.Height / 4);
+
+        int smallCrossSize = 10;
+        int smallCrossBlack = 4;
+        int smallCrossWhite = 3;
+
+        DrawCrossAtGridPosition(graphics, bounds.Left, bounds.Top, 0, 0, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, leftQuarter, bounds.Top, 1, 0, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, centerX, bounds.Top, 2, 0, 14, 6, 4);
+        DrawCrossAtGridPosition(graphics, rightQuarter, bounds.Top, 3, 0, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, bounds.Right, bounds.Top, 4, 0, smallCrossSize, smallCrossBlack, smallCrossWhite);
+
+        DrawCrossAtGridPosition(graphics, bounds.Left, topQuarter, 0, 1, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, leftQuarter, topQuarter, 1, 1, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, centerX, topQuarter, 2, 1, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, rightQuarter, topQuarter, 3, 1, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, bounds.Right, topQuarter, 4, 1, smallCrossSize, smallCrossBlack, smallCrossWhite);
+
+        DrawCrossAtGridPosition(graphics, bounds.Left, centerY, 0, 2, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, leftQuarter, centerY, 1, 2, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, centerX, centerY, 2, 2, 14, 6, 4);
+        DrawCrossAtGridPosition(graphics, rightQuarter, centerY, 3, 2, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, bounds.Right, centerY, 4, 2, smallCrossSize, smallCrossBlack, smallCrossWhite);
+
+        DrawCrossAtGridPosition(graphics, bounds.Left, bottomQuarter, 0, 3, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, leftQuarter, bottomQuarter, 1, 3, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, centerX, bottomQuarter, 2, 3, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, rightQuarter, bottomQuarter, 3, 3, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, bounds.Right, bottomQuarter, 4, 3, smallCrossSize, smallCrossBlack, smallCrossWhite);
+
+        DrawCrossAtGridPosition(graphics, bounds.Left, bounds.Bottom, 0, 4, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, leftQuarter, bounds.Bottom, 1, 4, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, centerX, bounds.Bottom, 2, 4, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, rightQuarter, bounds.Bottom, 3, 4, smallCrossSize, smallCrossBlack, smallCrossWhite);
+        DrawCrossAtGridPosition(graphics, bounds.Right, bounds.Bottom, 4, 4, smallCrossSize, smallCrossBlack, smallCrossWhite);
+    }
+
+    private void DrawCrossAtGridPosition(Graphics graphics, int x, int y, int gridCol, int gridRow, int size, int blackWidth, int colorWidth)
+    {
+        Color crossColor = ((gridCol + gridRow) % 2 == 0) ? _crosshairColor1 : _crosshairColor2;
+        DrawSingleCross(graphics, x, y, size, blackWidth, colorWidth, crossColor);
+    }
+
+    private void DrawSingleCross(Graphics graphics, int x, int y, int size, int blackWidth, int colorWidth, Color crossColor)
+    {
+        using Pen blackOutlinePen = new(Color.Black, blackWidth);
+        using Pen colorCrossPen = new(crossColor, colorWidth);
+
+        graphics.DrawLine(blackOutlinePen, x - size, y, x + size, y);
+        graphics.DrawLine(blackOutlinePen, x, y - size, x, y + size);
+
+        graphics.DrawLine(colorCrossPen, x - size, y, x + size, y);
+        graphics.DrawLine(colorCrossPen, x, y - size, x, y + size);
+    }
+
+    private void DrawSliceTileXYonWZ(
         Graphics graphics,
         Rectangle tileBounds,
         double zSlice,
@@ -636,7 +777,8 @@ public partial class Form1 : Form
         int sampleResolution,
         Brush contentBackgroundBrush,
         SolidBrush fillBrush,
-        ShapeDefinition shape)
+        ShapeDefinition shape,
+        SliceMode mode)
     {
         Rectangle contentBounds = tileBounds;
 
@@ -662,7 +804,50 @@ public partial class Form1 : Form
                     continue;
                 }
 
-                fillBrush.Color = GetPixelColor(samplePoint);
+                fillBrush.Color = GetPixelColor(samplePoint, mode);
+                Rectangle cellBounds = GetPartitionBounds(contentBounds, row, column, sampleResolution);
+                graphics.FillRectangle(fillBrush, cellBounds);
+            }
+        }
+    }
+
+    private void DrawSliceTileWZonXY(
+        Graphics graphics,
+        Rectangle tileBounds,
+        double xSlice,
+        double ySlice,
+        double extent,
+        int sampleResolution,
+        Brush contentBackgroundBrush,
+        SolidBrush fillBrush,
+        ShapeDefinition shape,
+        SliceMode mode)
+    {
+        Rectangle contentBounds = tileBounds;
+
+        if (contentBounds.Width <= 0 || contentBounds.Height <= 0)
+        {
+            return;
+        }
+
+        graphics.FillRectangle(contentBackgroundBrush, contentBounds);
+
+        for (int row = 0; row < sampleResolution; row++)
+        {
+            double z = SampleAtCellCenter(row, extent, -extent, sampleResolution);
+
+            for (int column = 0; column < sampleResolution; column++)
+            {
+                double w = SampleAtCellCenter(column, -extent, extent, sampleResolution);
+                Vector4D samplePoint = new(xSlice, ySlice, z, w);
+                Vector4D objectPoint = TransformToObjectSpace(samplePoint);
+
+                if (!shape.Contains(objectPoint))
+                {
+                    continue;
+                }
+
+                fillBrush.Color = GetPixelColor(samplePoint, mode);
                 Rectangle cellBounds = GetPartitionBounds(contentBounds, row, column, sampleResolution);
                 graphics.FillRectangle(fillBrush, cellBounds);
             }
@@ -679,16 +864,27 @@ public partial class Form1 : Form
         return Rectangle.FromLTRB(left, top, right, bottom);
     }
 
-    private Color GetPixelColor(Vector4D samplePoint)
+    private Color GetPixelColor(Vector4D samplePoint, SliceMode mode)
     {
-        double projectedDistance = Math.Sqrt((samplePoint.X * samplePoint.X) + (samplePoint.Y * samplePoint.Y));
+        double projectedDistance;
+        double angle;
+
+        if (mode == SliceMode.XYonWZ)
+        {
+            projectedDistance = Math.Sqrt((samplePoint.X * samplePoint.X) + (samplePoint.Y * samplePoint.Y));
+            angle = Math.Atan2(samplePoint.Y, samplePoint.X);
+        }
+        else
+        {
+            projectedDistance = Math.Sqrt((samplePoint.Z * samplePoint.Z) + (samplePoint.W * samplePoint.W));
+            angle = Math.Atan2(samplePoint.W, samplePoint.Z);
+        }
 
         if (projectedDistance <= 1E-9D)
         {
             return Color.White;
         }
 
-        double angle = Math.Atan2(samplePoint.Y, samplePoint.X);
         double lightness = GetProjectedLightness(projectedDistance);
         double chroma = GetProjectedChroma(projectedDistance);
         double hue = GetProjectedHueDegrees(angle);
